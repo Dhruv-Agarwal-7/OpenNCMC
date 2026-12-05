@@ -8,7 +8,7 @@ This repository is taken from https://tangled.org/nkmason.dev/OpenNCMC and compi
 
 ## Build
 
-Requires JDK 17+ and an Android SDK (API 37).
+Requires JDK 17+ and an Android SDK (API 36).
 
 ```sh
 ./gradlew assembleDebug
