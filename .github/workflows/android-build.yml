@@ -27,7 +27,15 @@ jobs:
           packages: platform-tools
 
       - name: Install Android preview platform
-        run: sdkmanager --channel=3 "platforms;android-37"
+        shell: bash
+        run: |
+          for channel in 0 1 2 3; do
+            if sdkmanager --channel="$channel" "platforms;android-37"; then
+              exit 0
+            fi
+          done
+          echo "Android SDK platform 37 was not found on any SDK channel." >&2
+          exit 1
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
