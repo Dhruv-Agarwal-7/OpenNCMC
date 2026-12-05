@@ -2,11 +2,20 @@ name: Android build
 
 on:
   push:
+    branches:
+      - main
+    tags:
+      - "v*"
   pull_request:
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Optional version tag to publish as a GitHub Release (for example v1.0.0)
+        required: false
+        type: string
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -32,12 +41,57 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Compile debug APK
-        run: bash ./gradlew assembleDebug
+      - name: Compile arm64 APKs
+        run: bash ./gradlew assembleDebug assembleRelease
 
-      - name: Upload debug APK
+      - name: Sign optimized release APK
+        shell: bash
+        run: |
+          build_tools="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
+          unsigned_apk="app/build/outputs/apk/release/app-release-unsigned.apk"
+          aligned_apk="$RUNNER_TEMP/OpenNCMC-release-aligned.apk"
+          keystore="$RUNNER_TEMP/release.keystore"
+          password="$(openssl rand -hex 32)"
+
+          keytool -genkeypair \
+            -keystore "$keystore" \
+            -storepass "$password" \
+            -keypass "$password" \
+            -alias openncmc \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000 \
+            -dname "CN=OpenNCMC Release"
+          "$build_tools/zipalign" -f -v 4 "$unsigned_apk" "$aligned_apk"
+          "$build_tools/apksigner" sign \
+            --ks "$keystore" \
+            --ks-key-alias openncmc \
+            --ks-pass "pass:$password" \
+            --key-pass "pass:$password" \
+            --out app/build/outputs/apk/release/OpenNCMC-release-arm64.apk \
+            "$aligned_apk"
+          "$build_tools/apksigner" verify app/build/outputs/apk/release/OpenNCMC-release-arm64.apk
+
+      - name: Name debug APK
+        run: cp app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/debug/OpenNCMC-debug-arm64.apk
+
+      - name: Upload APKs
         uses: actions/upload-artifact@v4
         with:
-          name: OpenNCMC-debug
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: OpenNCMC-APKs
+          path: |
+            app/build/outputs/apk/debug/OpenNCMC-debug-arm64.apk
+            app/build/outputs/apk/release/OpenNCMC-release-arm64.apk
           if-no-files-found: error
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '')
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ inputs.release_tag || github.ref_name }}
+          generate_release_notes: true
+          body: |
+            Both APKs target arm64-v8a. The optimized release APK is signed with a CI-generated key; installing future releases over it may require uninstalling the previous build first.
+          files: |
+            app/build/outputs/apk/debug/OpenNCMC-debug-arm64.apk
+            app/build/outputs/apk/release/OpenNCMC-release-arm64.apk
