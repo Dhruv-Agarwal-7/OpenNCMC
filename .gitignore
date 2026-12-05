@@ -1,0 +1,26 @@
+# Gradle
+.gradle/
+build/
+
+# Local build config (SDK paths, signing info)
+local.properties
+
+# IDE / editor
+.idea/
+*.iml
+.vscode/
+
+# Native / profiler artifacts
+.externalNativeBuild/
+.cxx/
+captures/
+
+# AI agent tooling
+.agents/
+skills-lock.json
+
+# OS junk
+.DS_Store
+Thumbs.db
+
+docs/
