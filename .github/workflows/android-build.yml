@@ -24,7 +24,10 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
         with:
-          packages: "platforms;android-37"
+          packages: platform-tools
+
+      - name: Install Android preview platform
+        run: sdkmanager --channel=3 "platforms;android-37"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
